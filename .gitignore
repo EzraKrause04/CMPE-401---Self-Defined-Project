@@ -1,0 +1,19 @@
+# Audio + training outputs (keep these on Google Drive, not in git)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+runs/
+*.wav
+!examples/*.wav
+*.pt
+*.ckpt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store
+.pytest_cache/
