@@ -22,7 +22,7 @@ from pedalcap.model import load_checkpoint
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="a .pt checkpoint (e.g. runs/carbonx/best.pt)")
+    p.add_argument("--model", required=True, help="a .pt checkpoint, LSTM or WaveNet (e.g. runs/carbonx/best.pt)")
     p.add_argument("--in-device", required=True)
     p.add_argument("--in-ch", type=int, default=1)
     p.add_argument("--out-device", default=None, help="default: same as input device")
@@ -37,8 +37,7 @@ def main():
     model, ck = load_checkpoint(a.model)
     model.eval()
     sr = ck["sample_rate"]
-    h0, c0 = model._settled_state()
-    st = {"state": (h0[:, None].contiguous(), c0[:, None].contiguous()), "on": True, "late": 0}
+    st = {"state": model.initial_state(), "on": True, "late": 0}
     gain = 10 ** (a.out_gain_db / 20)
     n_in = int(sd.query_devices(dev_in, "input")["max_input_channels"])
     n_out = min(2, int(sd.query_devices(dev_out, "output")["max_output_channels"]))

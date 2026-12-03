@@ -39,7 +39,7 @@ def realtime_factor(model, sr, block=128, seconds=5.0) -> float:
     torch.set_num_threads(1)
     model.eval().cpu()
     x = torch.zeros(1, block, 1)
-    state, n = None, int(seconds * sr / block)
+    state, n = model.initial_state(), int(seconds * sr / block)
     with torch.no_grad():
         t0 = time.perf_counter()
         for _ in range(n):
@@ -70,9 +70,13 @@ def main(argv=None):
         "esr": esr_np(pred[skip:], y[skip:]),
         "esr_pre_emphasis": esr_np(pre(pred)[skip:], pre(y)[skip:]),
         "esr_if_model_output_dry": esr_np(x[skip:], y[skip:]),  # sanity baseline
-        "params": model.n_params(), **model.config,
+        "arch": model.arch, "params": model.n_params(), **model.config,
         "realtime_factor_cpu_1thread": round(realtime_factor(model, sr), 1),
     }
+    if (run / "history.json").exists():
+        h = json.loads((run / "history.json").read_text())
+        metrics["epochs"] = len(h)
+        metrics["train_minutes"] = round(sum(r["seconds"] for r in h) / 60, 1)
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2))
     print(json.dumps(metrics, indent=2))
     save_wav(str(out / f"{a.split}_input.wav"), x, sr)

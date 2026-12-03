@@ -11,8 +11,12 @@ record dry + wet  ──►  align & split  ──►  train LSTM (Colab GPU)  �
 - **Model:** a single-layer LSTM (24 hidden units, about 2.6k weights) that predicts the pedal's
   output one sample at a time at 48 kHz. This is the approach from Wright, Damskägg & Välimäki,
   *Real-Time Guitar Amplifier Emulation with Deep Learning* (2020).
+- **Comparison model:** a WaveNet-style stack of 20 dilated causal 1-D convolutions (about 42k
+  weights, sees the last 85 ms), following Damskägg et al., *Deep Learning for Tube Amplifier
+  Emulation* (2019). Train it with `--arch wavenet`. This pits a recurrent network (RNN) against a
+  convolutional one (CNN) on the same task.
 - **Loss:** error-to-signal ratio (ESR) with a pre-emphasis filter, plus a DC term.
-- **Live use:** the model exports to the `.nam` format, so you can play it in the free
+- **Live use:** the LSTM exports to the `.nam` format, so you can play it in the free
   [Neural Amp Modeler](https://www.neuralampmodeler.com/) plugin or standalone app. The export
   is tested to match NAM's reference implementation exactly (see `tests/`). There's also a
   pure-Python live player, `scripts/live.py`.
@@ -84,7 +88,9 @@ folder as the `.nam` file.)
 1. **Model size vs. accuracy vs. CPU cost:** hidden sizes 8 to 48. Reports test ESR, number
    of parameters, and real-time speed on one CPU thread.
 2. **How much audio do you need?** Trains on 15 s up to 4 min of audio.
-3. Ideas if you want more:
+3. **RNN vs. CNN:** LSTM vs. WaveNet-style dilated convolutions (the CNN has its own notebook section, so it can be trained on Colab while the LSTM trains on the Mac), compared on test ESR, size,
+   real-time speed and training time, plus side-by-side audio.
+4. Ideas if you want more:
    - **Phone mic vs. direct capture:** record the amp with your phone at the same time, train
      on that, and compare. This shows why recording direct matters.
    - **Blind A/B listening test:** play friends `test_target.wav` vs. `test_model.wav` and see
@@ -100,13 +106,14 @@ scripts/            things you run on the Mac
   live.py             real-time playback through a trained model
 src/pedalcap/       the library
   audio.py            loading, GCC-PHAT alignment, drift correction
-  model.py            the LSTM + .nam export
+  model.py            the LSTM (+ .nam export) and the WaveNet-style CNN
   losses.py           ESR, pre-emphasis, DC loss
   data.py             segmenting audio into batches
   train.py            training loop (TBPTT, early stopping, resumable)
   evaluate.py         test metrics, plots, A/B audio
 notebooks/train_colab.ipynb
 tests/test_nam_export.py   our .nam export == NAM's own implementation
+tests/test_models.py       both models are causal, stream block-by-block correctly, save/load
 docs/recording_guide.md
 ```
 
