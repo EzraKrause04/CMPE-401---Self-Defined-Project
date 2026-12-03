@@ -123,8 +123,8 @@ class PedalWaveNet(_PedalModel):
     exponentially with depth: 2 stacks of 10 layers with k=3 "see" 4093 samples (85 ms).
     "Causal" = output n only uses inputs <= n, which a real-time effect must obey.
 
-    Streaming: the state is just the last (receptive_field - 1) input samples, so a long
-    signal can be processed block by block with exactly the same result.
+    Streaming: each layer caches the last few samples it saw, so a long signal can be
+    processed block by block (live) with exactly the same result as all at once.
     """
     arch = "wavenet"
 
@@ -150,22 +150,26 @@ class PedalWaveNet(_PedalModel):
                 "layers_per_stack": self.layers_per_stack, "stacks": self.stacks}
 
     def forward(self, x: torch.Tensor, state=None):
-        """x: (batch, time, 1) -> y: (batch, time, 1), new_state (past input samples)"""
-        ctx = self.receptive_field - 1
-        if state is None:  # silence before the start = causal zero padding
-            state = x.new_zeros(x.shape[0], ctx, 1)
-        full = torch.cat([state, x], dim=1)  # (B, ctx + T, 1)
-        new_state = full[:, -ctx:] if ctx > 0 else state
-        h = self.input(full.transpose(1, 2))  # (B, C, ctx + T)
-        T = x.shape[1]
-        skip = 0
-        for conv, rs in zip(self.convs, self.res_skip):
-            z = conv(h)  # "valid" conv: shorter by (k-1)*d, never looks ahead
-            a, b = z.chunk(2, dim=1)
+        """x: (batch, time, 1) -> y: (batch, time, 1), new_state
+
+        Each dilated layer keeps the last (k-1)*d samples of its own input as state, so a
+        block of T new samples costs ~T work per layer no matter how large the receptive
+        field is ("fast WaveNet" caching). state=None means silence before the start
+        (zero padding at every layer), which is exactly how training sees the data too.
+        """
+        h = self.input(x.transpose(1, 2))  # (B, C, T)
+        if state is None:
+            state = [h.new_zeros(h.shape[0], self.channels, (self.kernel_size - 1) * d)
+                     for d in self.dilations]
+        new_state, skip = [], 0
+        for conv, rs, buf in zip(self.convs, self.res_skip, state):
+            hin = torch.cat([buf, h], dim=2)
+            new_state.append(hin[:, :, hin.shape[2] - buf.shape[2]:])
+            a, b = conv(hin).chunk(2, dim=1)  # "valid" conv: length T again, never looks ahead
             z = torch.tanh(a) * torch.sigmoid(b)
             r, s = rs(z).chunk(2, dim=1)
-            h = h[:, :, -z.shape[2]:] + r
-            skip = skip + s[:, :, -T:]
+            h = h + r
+            skip = skip + s
         y = self.mix(skip / len(self.dilations) ** 0.5)  # scaled so the start isn't too loud
         return y.transpose(1, 2), new_state
 
