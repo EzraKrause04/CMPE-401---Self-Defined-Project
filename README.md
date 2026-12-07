@@ -38,10 +38,10 @@ pip install -r requirements.txt
 Follow **[docs/recording_guide.md](docs/recording_guide.md)**. It covers wiring, levels and
 what to play. Short version:
 ```bash
-python scripts/record.py monitor --device "ToneX Pair"
+python scripts/record.py probe --devices 0 1 --seconds 20
 ```
 ```bash
-python scripts/record.py live --device "ToneX Pair" --dry-ch 1 --wet-ch 3 --name take01
+python scripts/record.py live2 --dry-device 1 --dry-ch 1 --wet-device 0 --wet-ch 1 --name take01 --seconds 125
 ```
 
 ### 2. Prepare the data

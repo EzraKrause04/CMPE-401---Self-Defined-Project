@@ -14,6 +14,17 @@ Three modes:
                 python scripts/record.py reamp --device "ToneX Pair" --play data/test_signal.wav \
                     --out-ch 1 --wet-ch 3 --name testsig01
 
+  probe     Record a few seconds from every input channel of one or more devices and print
+            levels for each, to work out which channel is dry and which is wet.
+                python scripts/record.py probe --devices 0 1 --seconds 10
+
+  live2     Like `live`, but for two separate devices (no Aggregate Device needed).
+            prepare_data.py fixes the small start offset and clock drift between them.
+                python scripts/record.py live2 --dry-device 0 --dry-ch 1 --wet-device 1 --wet-ch 1 --name take01
+
+Both ToneX Ones show up with the same name, so use their device numbers from
+list_devices.py (they can change if you unplug/replug - check again).
+
 Files go to data/raw/<name>_dry.wav and data/raw/<name>_wet.wav.
 """
 from __future__ import annotations
@@ -117,6 +128,98 @@ def cmd_live(a):
             print(f"WARNING: {k} clipped on {v} samples - turn that level down and re-record.")
 
 
+def cmd_probe(a):
+    out_dir = _path.ROOT / "data" / "probe"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    bufs = {d: [] for d in a.devices}
+    streams = []
+    for d in a.devices:
+        ch = n_inputs(d)
+        streams.append(sd.InputStream(device=d, channels=ch, samplerate=a.sr,
+                                      callback=lambda indata, f, t, st, d=d: bufs[d].append(indata.copy())))
+    print(f"Recording {a.seconds:.0f}s from devices {a.devices}. Play now!")
+    for s_ in streams:
+        s_.start()
+    time.sleep(a.seconds)
+    for s_ in streams:
+        s_.stop()
+        s_.close()
+    print(f"{'device':>6} {'ch':>3} {'peak dBFS':>10} {'rms dBFS':>9} {'crest dB':>9}")
+    for d in a.devices:
+        x = np.concatenate(bufs[d])
+        sf.write(out_dir / f"probe_dev{d}.wav", x, a.sr, subtype="FLOAT")
+        for c in range(x.shape[1]):
+            pk = np.abs(x[:, c]).max()
+            rms = np.sqrt(np.mean(x[:, c].astype(np.float64) ** 2))
+            print(f"{d:>6} {c + 1:>3} {20 * np.log10(pk + 1e-12):>10.1f} {20 * np.log10(rms + 1e-12):>9.1f} "
+                  f"{20 * np.log10((pk + 1e-12) / (rms + 1e-12)):>9.1f}{'  CLIP!' if pk > CLIP else ''}")
+    print(f"Saved to {out_dir}. Dry guitar = high crest (spiky); overdrive = low crest (squashed).")
+
+
+def cmd_live2(a):
+    RAW.mkdir(parents=True, exist_ok=True)
+    dry_path, wet_path = RAW / f"{a.name}_dry.wav", RAW / f"{a.name}_wet.wav"
+    if (dry_path.exists() or wet_path.exists()) and not a.overwrite:
+        sys.exit(f"{dry_path.name} already exists; pick another --name or pass --overwrite")
+    qd: queue.Queue = queue.Queue()
+    qw: queue.Queue = queue.Queue()
+    warn = {"n": 0}
+
+    def make_cb(q, ch):
+        def cb(indata, frames, t, status):
+            if status:
+                warn["n"] += 1
+            q.put(indata[:, ch - 1].copy())
+        return cb
+
+    sd_dry = sd.InputStream(device=a.dry_device, channels=n_inputs(a.dry_device), samplerate=a.sr,
+                            callback=make_cb(qd, a.dry_ch))
+    sd_wet = sd.InputStream(device=a.wet_device, channels=n_inputs(a.wet_device), samplerate=a.sr,
+                            callback=make_cb(qw, a.wet_ch))
+    clipped = {"dry": 0, "wet": 0}
+    n = {"dry": 0, "wet": 0}
+    pk = np.zeros(2)
+    print(f"Recording '{a.name}' (dry = device {a.dry_device} ch{a.dry_ch}, "
+          f"wet = device {a.wet_device} ch{a.wet_ch}). Ctrl+C to stop.")
+    with sf.SoundFile(dry_path, "w", a.sr, 1, "FLOAT") as fd, \
+         sf.SoundFile(wet_path, "w", a.sr, 1, "FLOAT") as fw:
+        sd_dry.start()
+        sd_wet.start()
+        t0, last = time.time(), 0.0
+        try:
+            while a.seconds is None or time.time() - t0 < a.seconds:
+                for key, q, f, i in (("dry", qd, fd, 0), ("wet", qw, fw, 1)):
+                    while not q.empty():
+                        blk = q.get()
+                        f.write(blk)
+                        n[key] += len(blk)
+                        clipped[key] += int((np.abs(blk) > CLIP).sum())
+                        pk[i] = max(pk[i], np.abs(blk).max())
+                if time.time() - last > 0.5:
+                    sys.stdout.write(f"\r{n['dry'] / a.sr:6.1f}s  dry {meter(pk[0], 15)} | "
+                                     f"wet {meter(pk[1], 15)}   ")
+                    sys.stdout.flush()
+                    pk[:] = 0
+                    last = time.time()
+                time.sleep(0.02)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            sd_dry.stop(); sd_wet.stop()
+            for key, q, f in (("dry", qd, fd), ("wet", qw, fw)):
+                while not q.empty():
+                    blk = q.get()
+                    f.write(blk)
+                    n[key] += len(blk)
+            sd_dry.close(); sd_wet.close()
+    print(f"\nSaved {n['dry'] / a.sr:.1f}s dry / {n['wet'] / a.sr:.1f}s wet to {dry_path.parent}")
+    if warn["n"]:
+        print(f"WARNING: {warn['n']} audio buffer glitches - close other apps and re-record if this is large.")
+    for k, v in clipped.items():
+        if v:
+            print(f"WARNING: {k} clipped on {v} samples - turn that level down and re-record.")
+
+
 def cmd_reamp(a):
     RAW.mkdir(parents=True, exist_ok=True)
     x, sr = load_mono(a.play, expected_sr=a.sr)
@@ -153,10 +256,22 @@ def main():
     sub.choices["reamp"].add_argument("--wet-ch", type=int, required=True)
     sub.choices["reamp"].add_argument("--name", required=True)
     sub.choices["reamp"].add_argument("--out-gain-db", type=float, default=0.0)
+    s = sub.add_parser("probe")
+    s.add_argument("--devices", type=int, nargs="+", required=True)
+    s.add_argument("--seconds", type=float, default=10)
+    s.add_argument("--sr", type=int, default=48000)
+    s = sub.add_parser("live2")
+    for k in ("--dry-device", "--dry-ch", "--wet-device", "--wet-ch"):
+        s.add_argument(k, type=int, required=True)
+    s.add_argument("--name", required=True)
+    s.add_argument("--seconds", type=float, default=None)
+    s.add_argument("--overwrite", action="store_true")
+    s.add_argument("--sr", type=int, default=48000)
     a = p.parse_args()
-    if isinstance(a.device, str) and a.device.isdigit():
+    if isinstance(getattr(a, "device", None), str) and a.device.isdigit():
         a.device = int(a.device)
-    {"monitor": cmd_monitor, "live": cmd_live, "reamp": cmd_reamp}[a.cmd](a)
+    {"monitor": cmd_monitor, "live": cmd_live, "reamp": cmd_reamp, "probe": cmd_probe,
+     "live2": cmd_live2}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -19,37 +19,30 @@ Guitar ──► [ToneX One A] ──► [Carbon X] ──► [ToneX One B]     
 - Power both ToneX Ones and the Carbon X as usual. Plug both ToneX Ones into the Mac.
 - To hear yourself while recording, plug headphones or an amp into **B's output**.
 
-## 2. Make the two ToneX Ones look like one device (Audio MIDI Setup)
+## 2. Find which ToneX One is which
 
-Each ToneX One has its own clock, so two of them drift apart slightly over time. macOS can fix
-that for you:
-
-1. Open **Audio MIDI Setup** (Spotlight → "Audio MIDI Setup").
-2. Click **+** at the bottom left → **Create Aggregate Device**. Rename it **ToneX Pair**.
-3. Tick **both** ToneX Ones. Set **Clock Source** to the first one, and turn on
-   **Drift Correction** for the second one.
-4. Set the sample rate to **48 kHz**.
-
-`prepare_data.py` measures any drift that's left and fixes it anyway, but the less there is
-to start with, the better.
-
-## 3. Find your channels and set levels
+No Aggregate Device is needed: the scripts record from the two ToneX Ones as two separate
+devices, and `prepare_data.py` fixes the small start offset and clock drift between them
+(measured on the real setup: about 3000 samples of offset and about 11 samples of drift per
+2-minute take, both fully corrected).
 
 ```bash
 python scripts/list_devices.py
 ```
 
+Both show up as "ToneX One" (2 inputs each; channels 1 and 2 carry the same mono signal),
+so you tell them apart by device number. Play for ~20 s while this runs:
+
 ```bash
-python scripts/record.py monitor --device "ToneX Pair"
+python scripts/record.py probe --devices 0 1 --seconds 20
 ```
 
-Play, and watch which channel moves:
-
-- The **dry** channel is one of A's channels and reacts to your picking with lots of dynamics.
-- The **wet** channel is one of B's channels and sounds compressed (it's the overdrive).
-
-I couldn't check how the ToneX One lays out its USB channels, so this step is how you find
-out. Write down the two channel numbers.
+**Don't assume device 0 is the first pedal in the chain.** In the real setup device **1**
+was the dry ToneX One (A) and device **0** was the wet one (B). How to tell:
+- **Wet** (after the Carbon X) is usually **louder**, has a **lower crest** value (squashed peaks)
+  and less difference between soft and hard playing.
+- If both look identical, the Carbon X is off or bypassed.
+- If unsure, unplug the Carbon X's output cable for a second: the wet one goes silent.
 
 **Levels:**
 - Your hardest strums should peak around **-12 to -3 dBFS** on both channels, and should
@@ -60,13 +53,24 @@ out. Write down the two channel numbers.
 - Set the Carbon X **once**, then take a photo of the knobs for your report. Every take uses
   that exact setting.
 
-## 4. Record
+## 3. Record
 
 ```bash
-python scripts/record.py live --device "ToneX Pair" --dry-ch 1 --wet-ch 3 --name take01
+python scripts/record.py live2 --dry-device 1 --dry-ch 1 --wet-device 0 --wet-ch 1 --name take01_bridge --seconds 125
 ```
 
-(Use the channel numbers you found in step 3.) Press Ctrl+C to stop.
+(Use the device numbers you found in step 2. They can change if you unplug and replug, so
+check again in a new session.) What was recorded for this project:
+
+| Take | Pickup | Content |
+|---|---|---|
+| take01_bridge | bridge | style cycle x2: chords, single notes, palm mutes, soft picking, bends, ring-outs |
+| take02_neck | neck | same cycle x2 |
+| take03_middle | middle/both | same, partly with the guitar volume rolled back |
+| take04_mixed | mixed | real riffs and songs |
+
+Cycle through the styles **within** every take: the last 20% of each take becomes
+validation/test data, so it should contain the same mix as the rest.
 
 **Aim for 3-4 takes of about 2 minutes each, so 6-8 minutes in total.** Each take:
 
@@ -85,9 +89,11 @@ Don't worry about playing perfectly; mistakes are just more data. `prepare_data.
 first 80% of every take for training and keeps the last 20% for validation and testing. So end
 each take with "typical" playing too, not just noodling.
 
-## 5. Optional: re-amp the generated test signal
+## 4. Optional: re-amp the generated test signal
 
-This is a repeatable benchmark: the exact same input every time.
+This is a repeatable benchmark: the exact same input every time. It plays out of one ToneX One
+and records on the other in sync, so unlike `live2` it **does** need an Aggregate Device
+(Audio MIDI Setup → + → Create Aggregate Device, tick both ToneX Ones, name it "ToneX Pair").
 
 ```bash
 python scripts/make_test_signal.py --out data/test_signal.wav --peak 0.5
@@ -103,7 +109,7 @@ Carbon X about as hard as your guitar does. If it's much quieter or louder, chan
 `--out-gain-db`. This step depends on the ToneX One sending computer audio to its output jack,
 which you'll find out the first time you try it.
 
-## 6. Prepare the data
+## 5. Prepare the data
 
 ```bash
 python scripts/prepare_data.py
