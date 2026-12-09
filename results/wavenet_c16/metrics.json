@@ -1,0 +1,16 @@
+{
+  "split": "test",
+  "seconds": 49.9,
+  "esr": 0.001256288611330092,
+  "esr_pre_emphasis": 0.00441885784685244,
+  "esr_if_model_output_dry": 1.169196367263794,
+  "arch": "wavenet",
+  "params": 42289,
+  "channels": 16,
+  "kernel_size": 3,
+  "layers_per_stack": 10,
+  "stacks": 2,
+  "realtime_factor_cpu_1thread": 2.2,
+  "epochs": 133,
+  "train_minutes": 24.8
+}

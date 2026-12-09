@@ -1,0 +1,14 @@
+{
+  "split": "test",
+  "seconds": 49.9,
+  "esr": 0.0014327516546472907,
+  "esr_pre_emphasis": 0.005257421699949558,
+  "esr_if_model_output_dry": 1.169196367263794,
+  "arch": "lstm",
+  "params": 2617,
+  "hidden_size": 24,
+  "num_layers": 1,
+  "realtime_factor_cpu_1thread": 3.9,
+  "epochs": 190,
+  "train_minutes": 110.4
+}

@@ -4,8 +4,8 @@ A deep learning model that listens to my guitar **before** and **after** my Brow
 **Carbon X** overdrive and learns to sound like the pedal. The trained model runs live on a laptop.
 
 ```
-record dry + wet  ──►  align & split  ──►  train LSTM (Colab GPU)  ──►  .nam file  ──►  play live
- (2× ToneX One)       prepare_data.py       notebooks/train_colab       NAM plugin / live.py
+record dry + wet  ──►  align & split  ──►  train LSTM / CNN       ──►  .nam file  ──►  play live
+ (2× ToneX One)       prepare_data.py       Colab GPU or Mac CPU        NAM plugin / live.py
 ```
 
 - **Model:** a single-layer LSTM (24 hidden units, about 2.6k weights) that predicts the pedal's
@@ -20,6 +20,53 @@ record dry + wet  ──►  align & split  ──►  train LSTM (Colab GPU)  �
   [Neural Amp Modeler](https://www.neuralampmodeler.com/) plugin or standalone app. The export
   is tested to match NAM's reference implementation exactly (see `tests/`). There's also a
   pure-Python live player, `scripts/live.py`.
+
+## Results
+
+Recorded about 8 minutes of my own playing in 4 takes (bridge, neck, middle pickup, mixed), split
+80/10/10 into train/val/test within each take (6.6 min for training), and scored on
+**49.9 s of held-out playing the models never saw**:
+
+| Model | Weights | Test ESR ↓ | Test ESR (pre-emph.) ↓ | Real-time speed (1 CPU thread, M3) | Epochs | Train time |
+|---|---|---|---|---|---|---|
+| LSTM (RNN) | 2,617 | **0.0014** | 0.0053 | **3.9×** | 190 | 110 min (M3 MacBook Air CPU) |
+| WaveNet (dilated CNN) | 42,289 | **0.0013** | **0.0044** | 2.2× | 133 | 25 min (Colab T4 GPU) |
+| *Baseline: output = dry guitar* | – | 1.169 | – | – | – | – |
+
+ESR (error-to-signal ratio) is the energy of the error divided by the energy of the real pedal's
+output, so 0.0014 means the error is 0.14 % of the signal energy (about −28.5 dB).
+
+![Model comparison](results/comparison.png)
+
+**Key findings**
+- **Both models capture the pedal very closely.** Passing the dry guitar straight through scores
+  ESR 1.17; both models are over 800× lower, at around 0.0013–0.0014.
+- **The tiny LSTM is almost as good as a CNN 16× its size.** The CNN is about 12 % better on ESR
+  (and 16 % better on the pre-emphasised, high-frequency-weighted ESR), but needs 16× the weights
+  and runs at roughly half the speed on a CPU.
+- **The LSTM is the better choice for live use.** It is faster, smaller, and exports to the
+  `.nam` format, so it runs in a free, low-latency plugin.
+- **Two cheap interfaces work, if you fix their clocks.** The dry and wet signals were recorded on
+  two separate ToneX Ones with separate clocks: about 3,000 samples apart at the start and drifting
+  a further 11–12 samples over each 2-minute take. `prepare_data.py` measures both (GCC-PHAT +
+  robust line fit) and corrects them, leaving zero residual lag in every take.
+
+Per-model plots (training curves, waveform overlays, spectra) and metrics are in
+[`results/lstm_h24/`](results/lstm_h24) and [`results/wavenet_c16/`](results/wavenet_c16).
+
+**Listen for yourself:** [`examples/`](examples) holds the same 10 s of held-out playing four ways:
+`1_dry_guitar.wav`, `2_real_pedal.wav`, `3_lstm_model.wav` and `4_wavenet_model.wav`.
+
+## Trained models (in this repo)
+
+| File | What it is |
+|---|---|
+| [`models/carbonx_h24.nam`](models/carbonx_h24.nam) | The LSTM in Neural Amp Modeler format. Load it in NAM to play. |
+| [`models/lstm_h24.pt`](models/lstm_h24.pt) | The same LSTM as a PyTorch checkpoint (for `scripts/live.py`). |
+| [`models/wavenet_c16.pt`](models/wavenet_c16.pt) | The WaveNet-style CNN checkpoint. |
+
+Captured setting: Carbon X at one fixed volume/gain/tone setting, ToneX One input level unchanged
+between recording and playing. To reproduce the models from scratch, follow the Quick start below.
 
 ## Quick start
 
@@ -70,26 +117,30 @@ PYTHONPATH=src python -m pedalcap.evaluate --run runs/carbonx --data data/proces
 2. Plug the guitar into **one** ToneX One (bypassed, **same input level as when recording**)
    and connect it to the Mac over USB.
 3. In the NAM standalone app (or as an AU in GarageBand/Logic), set the ToneX One as the input,
-   your headphones as the output, and load `carbonx_h24.nam` as the model. The model is just the
+   your headphones as the output, and load [`models/carbonx_h24.nam`](models/carbonx_h24.nam) as the model. The model is just the
    pedal, so straight into headphones it sounds fizzy, like any drive pedal with no amp. To sound
    like a real rig, load a cab IR in NAM's IR slot or put an amp sim after it.
 
 **Option B: our own code**
 ```bash
-python scripts/live.py --model runs/carbonx_h24/best.pt --in-device "TONEX One" --in-ch 1 --out-device "External Headphones"
+python scripts/live.py --model models/lstm_h24.pt --in-device "TONEX One" --in-ch 1 --out-device "External Headphones"
 ```
-Press Enter to switch between the model and your dry guitar. (`best.pt` is in the same Drive
-folder as the `.nam` file.)
+Press Enter to switch between the model and your dry guitar. Use `--model models/wavenet_c16.pt`
+to play the CNN instead.
 
 > If you hear your dry guitar mixed in, it's probably the ToneX One passing its input through
 > to its own output. Listen on the Mac's headphone jack instead.
 
 ## Experiments for the report (in the notebook)
+Experiment 3 is done (see Results above). Experiments 1 and 2 are set up in the notebook.
+
 1. **Model size vs. accuracy vs. CPU cost:** hidden sizes 8 to 48. Reports test ESR, number
    of parameters, and real-time speed on one CPU thread.
 2. **How much audio do you need?** Trains on 15 s up to 4 min of audio.
-3. **RNN vs. CNN:** LSTM vs. WaveNet-style dilated convolutions (the CNN has its own notebook section, so it can be trained on Colab while the LSTM trains on the Mac), compared on test ESR, size,
-   real-time speed and training time, plus side-by-side audio.
+3. **RNN vs. CNN:** LSTM vs. WaveNet-style dilated convolutions, compared on test ESR, size,
+   real-time speed and training time, plus side-by-side audio. The CNN has its own notebook
+   section, so it was trained on Colab while the LSTM trained on the Mac. Re-run the table with
+   `python scripts/compare_runs.py --runs runs/carbonx_h24 runs/wavenet_c16`.
 4. Ideas if you want more:
    - **Phone mic vs. direct capture:** record the amp with your phone at the same time, train
      on that, and compare. This shows why recording direct matters.
@@ -104,6 +155,7 @@ scripts/            things you run on the Mac
   make_test_signal.py optional sweeps/noise/plucks test signal
   prepare_data.py     align dry/wet (offset + clock drift), trim, split train/val/test
   live.py             real-time playback through a trained model
+  compare_runs.py     evaluate trained runs side by side -> results/comparison.*
 src/pedalcap/       the library
   audio.py            loading, GCC-PHAT alignment, drift correction
   model.py            the LSTM (+ .nam export) and the WaveNet-style CNN
@@ -112,6 +164,9 @@ src/pedalcap/       the library
   train.py            training loop (TBPTT, early stopping, resumable)
   evaluate.py         test metrics, plots, A/B audio
 notebooks/train_colab.ipynb
+models/             trained models (.nam + PyTorch checkpoints)
+results/            comparison table/chart + per-model metrics and plots
+examples/           10 s A/B audio clips: dry, real pedal, LSTM, CNN
 tests/test_nam_export.py   our .nam export == NAM's own implementation
 tests/test_models.py       both models are causal, stream block-by-block correctly, save/load
 docs/recording_guide.md
@@ -122,4 +177,5 @@ docs/recording_guide.md
   need a new capture.
 - During recording, the Carbon X is fed by ToneX One A's buffered output, not straight from the
   pickups. That makes little difference for an overdrive, but it would matter for an old-style fuzz.
-- Recording audio isn't stored in git (see `.gitignore`). It lives on Google Drive.
+- The full recordings aren't stored in git (see `.gitignore`); they live on Google Drive. Only
+  the short clips in `examples/` are in the repo.
