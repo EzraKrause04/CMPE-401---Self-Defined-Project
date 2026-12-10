@@ -410,6 +410,16 @@ Future work includes conditioning the model on the knob positions so that one ne
 whole range of the pedal, sweeping the model size and the amount of training audio to find the
 smallest adequate capture, and running a blind listening test.
 
+\section*{Use of Generative AI}
+As the course permits, this project made extensive use of the generative AI assistant Claude
+(model Claude Opus~5.5, used through the Claude Code tool) from Anthropic~\cite{anthropic2026claude}.
+Claude wrote the Python software (data preparation, alignment, both models, training, evaluation,
+NAM export and real-time playback), ran the analyses on the author's machine, produced the figures,
+and drafted the text of this report and the repository README. The author chose the project and
+the pedal, built the recording setup, recorded all of the audio, ran the GPU training, directed the
+work, and reviewed the results and text. All reported numbers come from the saved outputs in
+the project repository.
+
 \bibliographystyle{IEEEtran}
 \begin{thebibliography}{99}
 
@@ -472,6 +482,10 @@ D.~P. Kingma and J.~Ba, ``Adam: A method for stochastic optimization,'' in \emph
 \bibitem{williams1990tbptt}
 R.~J. Williams and J.~Peng, ``An efficient gradient-based algorithm for on-line training of
 recurrent network trajectories,'' \emph{Neural Computation}, vol.~2, no.~4, pp.~490--501, 1990.
+
+\bibitem{anthropic2026claude}
+Anthropic, ``Claude Opus~5.5'' large language model, used via Claude Code. Accessed Dec. 2026.
+[Online]. Available: \url{https://www.anthropic.com/claude}
 
 \end{thebibliography}
 
