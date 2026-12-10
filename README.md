@@ -204,5 +204,5 @@ docs/recording_guide.md
 
 ## Use of generative AI
 As permitted by the course, I used the generative AI assistant Claude from Anthropic
-([anthropic.com/claude](https://www.anthropic.com/claude)) to assist with writing the code and writing
+([anthropic.com/claude](https://www.anthropic.com/claude)) to assist with writing the code, repo and writing
 the report.
