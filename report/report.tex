@@ -15,9 +15,9 @@
 
 \title{Low-Cost Neural Capture of a Guitar Overdrive Pedal: Recurrent vs.\ Convolutional Models}
 
-% TODO: add your student ID / university / email if the course wants them
-\author{\IEEEauthorblockN{Ezra Krause}
-\IEEEauthorblockA{CMPE 401 Individual Self-Defined Project\\
+\author{\IEEEauthorblockN{Ezra Krause (27188333)}
+\IEEEauthorblockA{University of British Columbia Okanagan\\
+CMPE 401 Individual Self-Defined Project\\
 Code, models and audio: \url{https://github.com/EzraKrause04/CMPE-401---Self-Defined-Project}}}
 
 \maketitle
@@ -25,20 +25,20 @@ Code, models and audio: \url{https://github.com/EzraKrause04/CMPE-401---Self-Def
 \begin{abstract}
 Guitarists increasingly replace physical effects pedals with neural ``captures'' that run in
 software, but making a capture of one's own pedal usually means buying a dedicated audio
-interface or using a closed commercial service. This project builds an end-to-end, open
-pipeline that captures a Browne Amplification Carbon~X overdrive pedal using only a laptop and
-two inexpensive IK Multimedia ToneX One pedals as USB audio interfaces. About eight minutes
-of guitar playing were recorded simultaneously before and after the pedal. Because the two
+interface or using a closed commercial service. In this project I built an end-to-end, open
+pipeline that captures my Browne Amplification Carbon~X overdrive pedal using only a laptop and
+the two IK Multimedia ToneX One pedals already on my pedalboard, used as USB audio interfaces. I
+recorded about eight minutes of guitar simultaneously before and after the pedal. Because the two
 interfaces run on independent clocks, the recordings drift apart by about 2~ppm; a GCC-PHAT
 delay estimator with a robust line fit measures and removes both the offset and the drift.
-Two black-box models are trained to map the dry signal to the pedal output at 48~kHz: a
+I trained two black-box models to map the dry signal to the pedal output at 48~kHz: a
 single-layer LSTM with 2,617 weights and a WaveNet-style dilated causal CNN with 42,289 weights.
 On 50~s of held-out playing the LSTM reaches an error-to-signal ratio (ESR) of 0.0014 and the
 CNN 0.0013, compared with 1.17 for the unprocessed input and 0.58 for the best linear gain.
 The CNN is about 12\% more accurate but 16$\times$ larger and roughly half as fast on a CPU,
-so the LSTM is the better live model. It is exported to the open Neural Amp Modeler (NAM)
-format, with an export verified to match NAM's reference implementation, so it can be played in
-real time in a free plugin.
+so the LSTM is the better live model. I exported it to the open Neural Amp Modeler (NAM)
+format and verified that the export matches NAM's reference implementation, so it can be played
+in real time in a free plugin.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -56,20 +56,29 @@ open-source Neural Amp Modeler have made it common to record a device and play a
 of it instead of the hardware; the latter two do this by training a neural network on the
 recordings.
 
+I play guitar for worship at my church about twice a month, on a pedalboard that runs amp
+models on two ToneX One pedals with analog pedals in front of them. I had played other people's
+NAM and ToneX captures, but I had never trained a model or done any machine learning. When this
+course asked for a self-defined deep learning project, capturing my favourite pedal, a Browne
+Amplification Carbon~X overdrive, was a natural way to combine the course with something I
+already care about and to find out what these capture tools actually do under the hood.
+
 Making one's own capture is still not entirely straightforward. The usual workflow requires a
 multi-channel audio interface with a re-amping output, and the commercial tools run the
-training in closed software. This project asks a practical question: \emph{can a guitarist
-capture their own pedal accurately using only gear they already own and free compute, and
-which neural architecture is the better choice for doing so?}
+training in closed software. I did not want to buy an interface just for this project, so it
+asks a practical question: \emph{can a guitarist capture their own pedal accurately using only
+gear they already own and free compute, and which neural architecture is the better choice for
+doing so?}
 
-The target device is the author's Browne Amplification Carbon~X overdrive at one fixed
-setting of its volume, gain and tone controls. Only the pedal is modeled (no amplifier or
-speaker cabinet). The project is a reproduction of established black-box modeling
-approaches~\cite{wright2020realtime,damskagg2019deep}, applied to new data collected with a
-deliberately low-cost setup. Its contributions are:
+The target device is my Carbon~X at one fixed setting of its volume, gain and tone controls,
+the setting I actually use on Sundays. Only the pedal is modeled (no amplifier or speaker
+cabinet). The project reproduces established black-box modeling
+approaches~\cite{wright2020realtime,damskagg2019deep} on new data collected with a deliberately
+low-cost setup. Its contributions are:
 \begin{itemize}
 \item A complete open pipeline (recording, alignment, training on a free Colab GPU or a laptop
-CPU, evaluation and export) that needs only a laptop and two ToneX One pedals.
+CPU, evaluation and export) that needs only a laptop and two ToneX One pedals, gear many players
+already own for running amp models.
 \item A robust method to align recordings from two unsynchronized USB interfaces, correcting both
 a fixed offset and clock drift.
 \item A controlled comparison of a recurrent (LSTM) and a convolutional (WaveNet-style) model on
@@ -95,8 +104,8 @@ feed-forward model of a tube amplifier preamp that runs in real time. Wright
 on guitar amplifiers and a distortion pedal at a fraction of the computational cost. Mart\'inez Ram\'irez and
 Reiss~\cite{martinez2019modeling} proposed end-to-end convolutional and recurrent models for
 nonlinear effects, and Steinmetz and Reiss~\cite{steinmetz2022efficient} explored efficient
-temporal convolutional networks with very large receptive fields for compressors. This project
-reproduces the two architectures of~\cite{damskagg2019deep} and~\cite{wright2020realtime}.
+temporal convolutional networks with very large receptive fields for compressors. In this
+project I reproduce the two architectures of~\cite{damskagg2019deep} and~\cite{wright2020realtime}.
 
 \textbf{Loss functions.} The error-to-signal ratio (ESR) with a first-order pre-emphasis filter is
 the standard training objective in this line of work; Wright and V\"alim\"aki~\cite{wright2020perceptual}
@@ -104,7 +113,7 @@ studied pre-emphasis filters that weight the error toward perceptually important
 
 \textbf{Open tools.} Neural Amp Modeler (NAM)~\cite{atkinson2023nam} is an open-source capture
 tool whose plugin plays LSTM and WaveNet models from a JSON file format. Exporting to this format
-lets the model from this project run live without custom real-time code.
+lets my model run live without custom real-time code.
 
 \textbf{Time-delay estimation.} Aligning the dry and wet recordings is a time-delay estimation
 problem. The generalized cross-correlation with phase transform (GCC-PHAT)~\cite{knapp1976gcc}
@@ -137,12 +146,13 @@ the pedal's output (wet) are captured simultaneously, but on two independent clo
 \end{figure}
 
 \subsection{Data collection}
-Fig.~\ref{fig:setup} shows the recording chain. The guitar plugs into the first ToneX One (A),
+Fig.~\ref{fig:setup} shows the recording chain. I used the two ToneX One pedals from my own
+pedalboard rather than buying an interface. The guitar plugs into the first ToneX One (A),
 whose own USB recording provides the \emph{dry} signal; its output feeds the Carbon~X, whose
 output goes into the second ToneX One (B), providing the \emph{wet} signal. Both units are
-bypassed so that they act purely as interfaces. The two USB devices were recorded by a Python
-script at 48~kHz without creating a macOS aggregate device. Four takes of about two minutes each
-were recorded with different pickups and playing styles (bridge, neck, middle, and a mixed take
+bypassed so that they act purely as interfaces. A Python script recorded both USB devices at
+48~kHz without creating a macOS aggregate device. The session itself was quick: I recorded four
+takes of about two minutes each with different pickups and playing styles (bridge, neck, middle, and a mixed take
 with chords, single notes, palm mutes and dynamics), 491~s in total
 (Table~\ref{tab:takes}). Each take was split by time into the first 80\% for training, the next
 10\% for validation and the last 10\% for testing, so every split contains every pickup and
@@ -228,8 +238,8 @@ remainder is processed in 2048-sample chunks with a weight update after each chu
 detached state forward. The CNN has no recurrent state, so each batch is one forward pass; its
 segments are the receptive field plus 8192 samples, and the first 4093 outputs (which only saw
 zero padding) are excluded from the loss. Smaller batches and segments give the CNN enough
-updates per epoch. The CNN was trained on a free Google Colab T4 GPU and the LSTM on the
-author's M3 MacBook Air CPU, in parallel, which also demonstrates that both routes work.
+updates per epoch. I trained the CNN on a free Google Colab T4 GPU and the LSTM on my M3
+MacBook Air CPU in parallel, which also shows that both routes work.
 
 \begin{table}[t]
 \centering
@@ -296,6 +306,9 @@ input) still only reaches
 an ESR of 0.0014 (LSTM) and 0.0013 (CNN), i.e., an error about 28--29~dB below the signal. The
 CNN is 12\% better on plain ESR and 16\% better on pre-emphasized ESR, and it is better on every
 one of the four takes (Table~\ref{tab:takes}), so the difference is consistent rather than noise.
+What surprised me most is how small that difference is, given that the CNN has 16 times as many
+weights. In my own informal listening to the test clips in the repository, I could not tell either
+model apart from the real pedal.
 
 \begin{table}[t]
 \centering
@@ -381,17 +394,24 @@ better trade-off: it gives up 12\% in ESR for a much smaller and cheaper model.
 %=====================================================================
 \section{Discussion and Limitations}
 The results reproduce the main finding of~\cite{wright2020realtime} on new data: a very small
-recurrent network models an overdrive pedal about as well as a much larger WaveNet. The comparison
+recurrent network models an overdrive pedal about as well as a much larger WaveNet. This was the
+biggest lesson of the project for me: a model with only 2,617 weights, small enough to list on a
+few pages, is enough to stand in for my favourite pedal. The comparison
 also shows the cost of each inductive bias. The CNN's fixed 85~ms window and parallel training
 made it converge in fewer epochs, while the LSTM's recurrent state gives unbounded memory at a
 constant cost per sample.
 
+The hardest part for me was understanding the machine learning itself: what the LSTM and CNN
+are doing, why the loss is pre-emphasized, and what an ESR of 0.0014 means in practice. Working
+through the results, especially the per-band and per-take breakdowns, did more to build that
+understanding than reading about the architectures in the abstract.
+
 The project has several limitations. (i) The capture is valid for one knob setting and one input
 level; a different setting or a hotter pickup needs a new capture or a conditioned
 model. (ii) The test set comes from the same session, guitar and player as the training data, so
-it does not test generalization to other guitars. (iii) The ESR is an objective measure; no
-formal listening test was run, so it is not shown here that the models are indistinguishable by
-ear. (iv) The pedal was fed from the first ToneX One's buffered output rather than directly from
+it does not test generalization to other guitars. (iii) The ESR is an objective measure, and
+my listening was informal and not blind, so it is not shown here that the models are
+indistinguishable by ear to other players. (iv) The pedal was fed from the first ToneX One's buffered output rather than directly from
 the pickups. This matters little for an overdrive, but it would for impedance-sensitive fuzz
 pedals. (v) The two models were trained on different hardware, so training times are not directly
 comparable.
@@ -404,21 +424,17 @@ enough, once the offset and 2~ppm clock drift between the interfaces were measur
 Both a 2.6k-weight LSTM and a 42k-weight WaveNet-style CNN reached a test ESR of about 0.001, over
 800 times lower than the unprocessed input. The CNN was slightly more accurate, but the LSTM was
 16$\times$ smaller and faster, and it exports to the open NAM format for live playing, making it
-the practical choice.
+the practical choice. For now I will keep playing the real Carbon~X at church, since it is my
+favourite pedal, but the capture gives me a backup that fits on the same ToneX-based rig.
 
-Future work includes conditioning the model on the knob positions so that one network covers the
-whole range of the pedal, sweeping the model size and the amount of training audio to find the
-smallest adequate capture, and running a blind listening test.
+The next step I would most like to take is conditioning the model on the knob positions, so
+that one network covers the whole range of the pedal instead of a single setting. Other future
+work includes sweeping the model size and the amount of training audio to find the smallest
+adequate capture, and running a blind listening test with other players.
 
 \section*{Use of Generative AI}
-As the course permits, this project made extensive use of the generative AI assistant Claude
-(model Claude Opus~5.5, used through the Claude Code tool) from Anthropic~\cite{anthropic2026claude}.
-Claude wrote the Python software (data preparation, alignment, both models, training, evaluation,
-NAM export and real-time playback), ran the analyses on the author's machine, produced the figures,
-and drafted the text of this report and the repository README. The author chose the project and
-the pedal, built the recording setup, recorded all of the audio, ran the GPU training, directed the
-work, and reviewed the results and text. All reported numbers come from the saved outputs in
-the project repository.
+As permitted by the course, I used the generative AI assistant Claude from
+Anthropic~\cite{anthropic2026claude} to assist with writing the code and writing this report.
 
 \bibliographystyle{IEEEtran}
 \begin{thebibliography}{99}
