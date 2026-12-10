@@ -23,3 +23,7 @@ data/probe/
 
 # Report source kept locally only
 report/*.tex
+models/zz_bypass.nam
+
+# Presentation video working files
+video/

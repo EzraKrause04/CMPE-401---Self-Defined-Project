@@ -45,7 +45,10 @@ output, so 0.0014 means the error is 0.14 % of the signal energy (about −28.5 
   (and 16 % better on the pre-emphasised, high-frequency-weighted ESR), but needs 16× the weights
   and runs at roughly half the speed on a CPU.
 - **The LSTM is the better choice for live use.** It is faster, smaller, and exports to the
-  `.nam` format, so it runs in a free, low-latency plugin.
+  `.nam` format, so it runs in the free NAM plugin.
+- **Live, it sounds similar but not identical.** Played through my amp in the NAM app and
+  compared with the real pedal over the same signal path, the capture sounded close but not the
+  same to my ear, and it needed **+3 dB on NAM's Output knob** to match the pedal's volume.
 - **Two cheap interfaces work, if you fix their clocks.** The dry and wet signals were recorded on
   two separate ToneX Ones with separate clocks: about 3,000 samples apart at the start and drifting
   a further 11–12 samples over each 2-minute take. `prepare_data.py` measures both (GCC-PHAT +
@@ -117,7 +120,7 @@ PYTHONPATH=src python -m pedalcap.evaluate --run runs/carbonx --data data/proces
 ```
 
 ### 4. Play it live
-**Option A: NAM (recommended, lowest latency)**
+**Option A: NAM (recommended)**
 1. Download the free Neural Amp Modeler plugin/app for macOS from neuralampmodeler.com.
 2. Plug the guitar into **one** ToneX One (bypassed, **same input level as when recording**)
    and connect it to the Mac over USB.
@@ -125,6 +128,12 @@ PYTHONPATH=src python -m pedalcap.evaluate --run runs/carbonx --data data/proces
    your headphones as the output, and load [`models/carbonx_h24.nam`](models/carbonx_h24.nam) as the model. The model is just the
    pedal, so straight into headphones it sounds fizzy, like any drive pedal with no amp. To sound
    like a real rig, load a cab IR in NAM's IR slot or put an amp sim after it.
+4. Expect to raise NAM's **Output by about 3 dB** to match the real pedal's volume (the dry and
+   wet signals were recorded on two different ToneX Ones, which likely differ slightly in level).
+
+What I used for the live test: NAM standalone v0.7.13, one ToneX One as both input and output
+(128-sample buffer; the ToneX One only offered 44.1 kHz in NAM), output into my amp, and a
+pass-through `.nam` file to A/B against the real pedal on the same signal path.
 
 **Option B: our own code**
 ```bash
@@ -183,7 +192,14 @@ docs/recording_guide.md
 ## Limitations
 - The model captures **one knob setting** at **one input level**. Different gain/tone settings
   need a new capture.
+- Live, the capture is close but not identical to the real pedal by ear, and needs a +3 dB output
+  boost. No blind listening test has been done.
 - During recording, the Carbon X is fed by ToneX One A's buffered output, not straight from the
   pickups. That makes little difference for an overdrive, but it would matter for an old-style fuzz.
 - The raw recordings (`data/raw/`, about 180 MB) are in the repo. The processed train/val/test
   files are not, because `prepare_data.py` regenerates them from the raw takes.
+
+## Use of generative AI
+As permitted by the course, I used the generative AI assistant Claude from Anthropic
+([anthropic.com/claude](https://www.anthropic.com/claude)) to assist with writing the code and writing
+the report.
