@@ -54,6 +54,8 @@ output, so 0.0014 means the error is 0.14 % of the signal energy (about −28.5 
   a further 11–12 samples over each 2-minute take. `prepare_data.py` measures both (GCC-PHAT +
   robust line fit) and corrects them, leaving zero residual lag in every take.
 
+The 3-minute presentation video is [`presentation/CMPE401_video.mp4`](presentation/CMPE401_video.mp4).
+
 The full write-up is the technical report, [`report/report.pdf`](report/report.pdf) (figures made by
 `scripts/report_figures.py`).
 
@@ -184,6 +186,7 @@ results/            comparison table/chart + per-model metrics and plots
 data/raw/           my 4 recorded takes (dry + wet), the training data
 examples/           10 s A/B audio clips: dry, real pedal, LSTM, CNN
 report/             technical report (IEEE two-column PDF) + its figures
+presentation/       the 3-minute presentation video
 tests/test_nam_export.py   our .nam export == NAM's own implementation
 tests/test_models.py       both models are causal, stream block-by-block correctly, save/load
 docs/recording_guide.md
