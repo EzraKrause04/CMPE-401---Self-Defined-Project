@@ -1,4 +1,4 @@
-# Audio + training outputs (keep these on Google Drive, not in git)
+# Audio + training outputs (raw takes are in git; processed data and runs are regenerated)
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
@@ -6,6 +6,7 @@ data/processed/*
 runs/
 *.wav
 !examples/*.wav
+!data/raw/*.wav
 *.pt
 !models/*.pt
 *.ckpt

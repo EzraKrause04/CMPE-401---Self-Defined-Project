@@ -85,7 +85,9 @@ pip install -r requirements.txt
 ```
 
 ### 1. Record
-Follow **[docs/recording_guide.md](docs/recording_guide.md)**. It covers wiring, levels and
+**My recordings are already in the repo** (`data/raw/`, four 2-minute takes, dry + wet, 48 kHz
+32-bit float), so to reproduce my results you can skip straight to step 2. To capture your own
+pedal, follow **[docs/recording_guide.md](docs/recording_guide.md)**. It covers wiring, levels and
 what to play. Short version:
 ```bash
 python scripts/record.py probe --devices 0 1 --seconds 20
@@ -170,6 +172,7 @@ src/pedalcap/       the library
 notebooks/train_colab.ipynb
 models/             trained models (.nam + PyTorch checkpoints)
 results/            comparison table/chart + per-model metrics and plots
+data/raw/           my 4 recorded takes (dry + wet), the training data
 examples/           10 s A/B audio clips: dry, real pedal, LSTM, CNN
 report/             technical report (IEEE two-column PDF) + its figures
 tests/test_nam_export.py   our .nam export == NAM's own implementation
@@ -182,5 +185,5 @@ docs/recording_guide.md
   need a new capture.
 - During recording, the Carbon X is fed by ToneX One A's buffered output, not straight from the
   pickups. That makes little difference for an overdrive, but it would matter for an old-style fuzz.
-- The full recordings aren't stored in git (see `.gitignore`); they live on Google Drive. Only
-  the short clips in `examples/` are in the repo.
+- The raw recordings (`data/raw/`, about 180 MB) are in the repo. The processed train/val/test
+  files are not, because `prepare_data.py` regenerates them from the raw takes.
