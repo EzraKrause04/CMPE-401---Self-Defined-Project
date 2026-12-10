@@ -19,3 +19,6 @@ venv/
 .DS_Store
 .pytest_cache/
 data/probe/
+
+# Report source kept locally only
+report/*.tex
